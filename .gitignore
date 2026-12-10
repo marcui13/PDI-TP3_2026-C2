@@ -1,0 +1,8 @@
+# Carpetas de resultados generados al ejecutar el script
+resultados/
+
+# Archivos de Python / entorno / sistema
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
