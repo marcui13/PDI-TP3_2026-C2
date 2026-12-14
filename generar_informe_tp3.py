@@ -129,15 +129,21 @@ def main():
     )
 
     story = []
-    story.append(Paragraph("Universidad Nacional de Rosario — FCEIA — TUIA", s_sub))
-    story.append(Paragraph("TRABAJO PRÁCTICO N° 3: DETECCIÓN DE CARRIL EN VIDEO", s_title))
-    story.append(
-        Paragraph(
-            "Procesamiento de Imágenes I (IA 4.4) — Año 2026 - 2° Semestre<br/>Autor: Agustín Marquardt",
-            s_sub,
-        )
-    )
-    story.append(HRFlowable(width="100%", thickness=1.2, color=navy, spaceAfter=12))
+    # Carátula (Página 1)
+    story.append(Spacer(1, 130))
+    story.append(Paragraph("Universidad Nacional de Rosario", s_sub))
+    story.append(Paragraph("Facultad de Ciencias Exactas, Ingeniería y Agrimensura", s_sub))
+    story.append(Paragraph("Tecnicatura Universitaria en Inteligencia Artificial", s_sub))
+    story.append(Spacer(1, 24))
+    story.append(HRFlowable(width="70%", thickness=1.5, color=navy, spaceAfter=24))
+    story.append(Paragraph("TRABAJO PRÁCTICO N° 3", s_title))
+    story.append(Paragraph("DETECCIÓN AUTOMÁTICA DE CARRIL EN VIDEO", s_title))
+    story.append(Spacer(1, 16))
+    story.append(HRFlowable(width="70%", thickness=1.5, color=navy, spaceAfter=30))
+    story.append(Paragraph("<b>Asignatura:</b> Procesamiento de Imágenes I (IA 4.4)", s_sub))
+    story.append(Paragraph("<b>Año Académico:</b> 2026 — 2° Cuatrimestre", s_sub))
+    story.append(Paragraph("<b>Alumno:</b> Agustín Marquardt", s_sub))
+    story.append(PageBreak())
 
     story.append(Paragraph("1. Objetivo y Planteamiento del Problema", s_h1))
     story.append(
@@ -198,6 +204,7 @@ def main():
     for txt in etapas_texto:
         story.append(Paragraph(txt, s_body))
 
+    story.append(PageBreak())
     story.append(Paragraph("4. Resultados Obtenidos", s_h1))
     tabla_datos = [
         ["Video", "Frames", "Umbral Otsu", "Detección directa (Izq / Der)", "Rango angular (Izq / Der)"],
@@ -259,7 +266,7 @@ def main():
     for c in conclusiones:
         story.append(Paragraph("&bull;&nbsp;&nbsp;" + c, s_body))
 
-    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    doc.build(story, onLaterPages=add_page_number)
     print(f"Informe generado correctamente: {pdf_out}")
 
 
