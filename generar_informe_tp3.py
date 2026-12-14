@@ -152,7 +152,29 @@ def main():
         )
     )
 
-    story.append(Paragraph("2. Metodología y Etapas del Pipeline", s_h1))
+    story.append(Paragraph("2. Problemas Encontrados y Soluciones Aplicadas", s_h1))
+    problemas = [
+        "<b>1) Sesgo del umbral de Otsu por el cielo y el entorno:</b> Al calcular Otsu sobre la imagen completa "
+        "en escala de grises, la gran proporción de píxeles brillantes del cielo desplaza el umbral hacia valores "
+        "altos e impide detectar las marcas viales (en particular la línea amarilla de <i>ruta_2.mp4</i>, cuya "
+        "luminancia es menor que la blanca). <i>Solución:</i> restringir el cálculo de Otsu únicamente a los píxeles "
+        "dentro de la ROI, obteniendo un histograma bimodal limpio entre asfalto (~90–100) y pintura (~195–245).",
+        "<b>2) Rectas espurias por juntas del asfalto y carriles vecinos:</b> Aplicar Hough sobre toda la ROI "
+        "simultáneamente puede priorizar líneas horizontales (juntas o sombras transversales) o marcas de otros carriles. "
+        "<i>Solución:</i> separar la búsqueda por mitades (izquierda/derecha) y acotar el rango angular aceptado "
+        "([15&deg;, 80&deg;] y [100&deg;, 165&deg;]), eliminando falsos positivos horizontales y verticales.",
+        "<b>3) Posible pérdida momentánea en líneas discontinuas:</b> En tramos con pintura discontinua corta, "
+        "un frame aislado podría quedar por debajo del umbral de votos de Hough. <i>Solución:</i> incorporar "
+        "memoria del último par (<i>rho</i>, <i>theta</i>) válido por lado para sostener la continuidad visual "
+        "(aunque con el umbral elegido se alcanzó 100.0% de detección directa en los 902 frames analizados).",
+        "<b>4) Limitaciones del modelo lineal y ROI fija:</b> El enfoque asume cámara fija y tramos rectos o de "
+        "curvatura suave. Ante curvas pronunciadas, sombras intensas o cambios bruscos de iluminación, una ROI "
+        "estática y rectas globales requerirían segmentación cromática adicional (ej. espacio HLS) o ajuste polinómico.",
+    ]
+    for p in problemas:
+        story.append(Paragraph(p, s_body))
+
+    story.append(Paragraph("3. Metodología y Etapas del Pipeline", s_h1))
     etapas_texto = [
         "<b>Etapa 1 — Región de Interés (ROI) Poligonal:</b> Aprovechando que la cámara permanece fija, "
         "se construye mediante <i>cv2.fillPoly</i> una máscara trapezoidal adaptada a la perspectiva de la calzada "
@@ -176,7 +198,7 @@ def main():
     for txt in etapas_texto:
         story.append(Paragraph(txt, s_body))
 
-    story.append(Paragraph("3. Resultados Cuantitativos", s_h1))
+    story.append(Paragraph("4. Resultados Cuantitativos", s_h1))
     tabla_datos = [
         ["Video", "Frames", "Umbral Otsu", "Detección directa (Izq / Der)", "Rango angular (Izq / Der)"],
         ["ruta_1.mp4", "221", "[157, 161]", "221/221 (100.0%) / 221/221 (100.0%)", "[51.0°, 57.0°] / [119.0°, 125.0°]"],
@@ -201,28 +223,6 @@ def main():
     )
     story.append(tbl)
     story.append(Spacer(1, 8))
-
-    story.append(Paragraph("4. Problemas Encontrados y Soluciones Aplicadas", s_h1))
-    problemas = [
-        "<b>1) Sesgo del umbral de Otsu por el cielo y el entorno:</b> Al calcular Otsu sobre la imagen completa "
-        "en escala de grises, la gran proporción de píxeles brillantes del cielo desplaza el umbral hacia valores "
-        "altos e impide detectar las marcas viales (en particular la línea amarilla de <i>ruta_2.mp4</i>, cuya "
-        "luminancia es menor que la blanca). <i>Solución:</i> restringir el cálculo de Otsu únicamente a los píxeles "
-        "dentro de la ROI, obteniendo un histograma bimodal limpio entre asfalto (~90–100) y pintura (~195–245).",
-        "<b>2) Rectas espurias por juntas del asfalto y carriles vecinos:</b> Aplicar Hough sobre toda la ROI "
-        "simultáneamente puede priorizar líneas horizontales (juntas o sombras transversales) o marcas de otros carriles. "
-        "<i>Solución:</i> separar la búsqueda por mitades (izquierda/derecha) y acotar el rango angular aceptado "
-        "([15&deg;, 80&deg;] y [100&deg;, 165&deg;]), eliminando falsos positivos horizontales y verticales.",
-        "<b>3) Posible pérdida momentánea en líneas discontinuas:</b> En tramos con pintura discontinua corta, "
-        "un frame aislado podría quedar por debajo del umbral de votos de Hough. <i>Solución:</i> incorporar "
-        "memoria del último par (<i>rho</i>, <i>theta</i>) válido por lado para sostener la continuidad visual "
-        "(aunque con el umbral elegido se alcanzó 100.0% de detección directa en los 902 frames analizados).",
-        "<b>4) Limitaciones del modelo lineal y ROI fija:</b> El enfoque asume cámara fija y tramos rectos o de "
-        "curvatura suave. Ante curvas pronunciadas, sombras intensas o cambios bruscos de iluminación, una ROI "
-        "estática y rectas globales requerirían segmentación cromática adicional (ej. espacio HLS) o ajuste polinómico.",
-    ]
-    for p in problemas:
-        story.append(Paragraph(p, s_body))
 
     story.append(PageBreak())
     story.append(Paragraph("5. Evidencia Visual por Etapas", s_h1))
