@@ -121,11 +121,11 @@ def main():
         "CapTP3",
         parent=styles["Normal"],
         fontName="Helvetica-Oblique",
-        fontSize=8.5,
-        leading=11,
+        fontSize=8.2,
+        leading=10,
         textColor=colors.HexColor("#444444"),
         alignment=TA_CENTER,
-        spaceAfter=10,
+        spaceAfter=5,
     )
 
     story = []
@@ -222,13 +222,11 @@ def main():
         )
     )
     story.append(tbl)
-    story.append(Spacer(1, 8))
-
-    story.append(PageBreak())
+    story.append(Spacer(1, 6))
 
     fig1 = os.path.join(dir_res, "ruta_1_etapas.png")
     if os.path.exists(fig1):
-        story.append(load_proportional_image(fig1, target_width=485))
+        story.append(load_proportional_image(fig1, target_width=330, max_height=145))
         story.append(
             Paragraph(
                 "Figura 1: Etapas del pipeline sobre ruta_1.mp4 (Frame 0, umbral Otsu = 160).",
@@ -238,7 +236,7 @@ def main():
 
     fig2 = os.path.join(dir_res, "ruta_2_etapas.png")
     if os.path.exists(fig2):
-        story.append(load_proportional_image(fig2, target_width=485))
+        story.append(load_proportional_image(fig2, target_width=330, max_height=145))
         story.append(
             Paragraph(
                 "Figura 2: Etapas del pipeline sobre ruta_2.mp4 (Frame 0, umbral Otsu = 148).",
@@ -247,16 +245,19 @@ def main():
         )
 
     story.append(Paragraph("5. Conclusiones", s_h1))
-    story.append(
-        Paragraph(
-            "Una arquitectura simple y bien acotada —ROI trapezoidal con <i>cv2.fillPoly</i>, umbralización "
-            "automática de Otsu restringida a la ROI y Transformada de Hough estándar por mitades con filtro "
-            "angular— resultó suficiente para detectar de forma directa ambas líneas del carril en el 100.0% "
-            "de los 902 frames totales de <i>ruta_1.mp4</i> y <i>ruta_2.mp4</i>, manteniendo estabilidad angular "
-            "y un costo computacional mínimo.",
-            s_body,
-        )
-    )
+    conclusiones = [
+        "Se logró detectar el carril de forma automática en el 100.0% de los frames de ambos videos "
+        "(902 frames en total), exportando los resultados con las dos líneas resaltadas en color azul.",
+        "Calcular el umbral de Otsu únicamente sobre los píxeles internos de la ROI fue determinante: "
+        "evita que el cielo o el paisaje sesguen el umbral y permite adaptarse frame a frame sin ajustes manuales, "
+        "incluyendo la línea amarilla de <i>ruta_2.mp4</i>.",
+        "Dividir la búsqueda de Hough en dos mitades y acotar el rango angular de <i>theta</i> resolvió "
+        "de manera simple la asignación izquierda/derecha y descartó rectas espurias transversales.",
+        "La Transformada de Hough estándar (<i>cv2.HoughLines</i>) respondió con estabilidad ante líneas "
+        "discontinuas, ya que los distintos trazos colineales acumulan votos sobre una misma recta.",
+    ]
+    for c in conclusiones:
+        story.append(Paragraph("&bull;&nbsp;&nbsp;" + c, s_body))
 
     doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
     print(f"Informe generado correctamente: {pdf_out}")
