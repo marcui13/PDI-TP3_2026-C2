@@ -44,10 +44,6 @@ python deteccion_carril.py --show
 
 # Procesar un video específico
 python deteccion_carril.py --videos ruta_1.mp4
-
-# Regenerar los PDFs del informe y de la defensa oral
-python generar_informe_tp3.py
-python generar_pdf_defensa_tp3.py
 ```
 
 ---

@@ -6,3 +6,9 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+
+# Documentos de estudio/defensa y scripts generadores (uso local)
+Defensa_Oral_TP3_PDI.pdf
+Guia_Estudio_Defensa_TP3.md
+generar_informe_tp3.py
+generar_pdf_defensa_tp3.py
