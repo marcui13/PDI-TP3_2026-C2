@@ -32,7 +32,7 @@ from reportlab.platypus import (
     HRFlowable,
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
 
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -146,54 +146,50 @@ def main():
             "en los videos <b>ruta_1.mp4</b> y <b>ruta_2.mp4</b> (resolución 960x540 px, 25 fps), "
             "registrados desde una cámara fija montada en el interior de un vehículo. Se requiere "
             "identificar las dos líneas que delimitan el carril actual (Punto A) y generar los videos "
-            "de salida con dichas líneas resaltadas en color azul, informando los resultados de cada "
-            "etapa relevante del procesamiento (Punto B).",
+            "de salida con dichas líneas resaltadas en color azul, informando y mostrando claramente "
+            "los resultados de cada etapa relevante del procesamiento (Punto B).",
             s_body,
         )
     )
 
     story.append(Paragraph("2. Metodología y Etapas del Pipeline", s_h1))
     etapas_texto = [
-        "<b>Etapa 1 — Preprocesamiento y Realce Cromático (Unidades 1 y 5):</b> Se convierte cada frame "
-        "a escala de grises y al espacio <b>HLS</b>. Se construye una máscara binaria combinando marcas "
-        "blancas (luminancia L &ge; 195) y amarillas (H &isin; [15, 35], L &isin; [30, 220], S &ge; 90), "
-        "esencial para preservar la línea amarilla continua de <i>ruta_2.mp4</i>. Luego se aplica suavizado "
-        "Gaussiano 5x5 para atenuar la textura granular del asfalto.",
-        "<b>Etapa 2 — Detección de Bordes (Unidad 3):</b> Se aplica el operador de <b>Canny</b> "
-        "(<i>threshold1</i> = 50, <i>threshold2</i> = 150) sobre la imagen suavizada en intensidad y sobre "
-        "la imagen enmascarada cromáticamente, combinando ambos mapas mediante OR lógico.",
-        "<b>Etapa 3 — Región de Interés (ROI) Poligonal:</b> Mediante <i>cv2.fillPoly</i> se define un "
-        "trapecio adaptado a la perspectiva vial (vértices: [76, 540], [432, 324], [537, 324], [912, 540]), "
-        "aislando exclusivamente el carril frente al vehículo.",
-        "<b>Etapa 4 — Transformada de Hough Probabilística:</b> Se detectan segmentos rectos con "
-        "<i>cv2.HoughLinesP</i> (<i>rho</i>=1, <i>theta</i>=&pi;/180, <i>threshold</i>=25, "
-        "<i>minLineLength</i>=20, <i>maxLineGap</i>=40).",
-        "<b>Etapa 5 — Filtrado Geométrico, Ajuste Robusto y Suavizado Temporal:</b> Se filtran segmentos "
-        "por pendiente (0.45 &le; |m| &le; 2.20) para descartar grietas transversales, se clasifican en "
-        "carril izquierdo (m &lt; 0) y derecho (m &gt; 0), se rechazan <i>outliers</i> por mediana (MAD) en "
-        "la proyección inferior y se ajusta una recta ponderada por longitud. Finalmente se aplica un filtro "
-        "temporal EMA (&alpha; = 0.25) para estabilizar las líneas discontinuas.",
-        "<b>Etapa 6 — Renderizado en Color Azul y Exportación:</b> Ambas rectas extrapoladas se trazan en "
-        "color azul BGR (255, 0, 0) con grosor de 8 px sobre el frame original y se exportan los videos "
-        "procesados.",
+        "<b>Etapa 1 — Región de Interés (ROI) Poligonal:</b> Aprovechando que la cámara permanece fija, "
+        "se construye mediante <i>cv2.fillPoly</i> una máscara trapezoidal adaptada a la perspectiva de la calzada "
+        "(techo superior en <i>y_sup</i> = 0.60&middot;<i>alto</i> = 324 px, base inferior entre el 10% y el 95% del ancho). "
+        "Esto aísla el carril propio y descarta cielo, vegetación, vehículos lejanos y carriles adyacentes.",
+        "<b>Etapa 2 — Escala de Grises y Umbralización Automática de Otsu en ROI:</b> Cada frame se convierte "
+        "a escala de grises y se calcula el umbral óptimo de <b>Otsu</b> exclusivamente sobre los píxeles "
+        "pertenecientes a la ROI (<i>gris[mascara_roi &gt; 0]</i>). Al excluir el exterior, el histograma queda "
+        "claramente bimodal (asfalto oscuro frente a pintura vial clara), permitiendo segmentar tanto líneas "
+        "blancas como la línea amarilla continua de <i>ruta_2.mp4</i> sin umbrales manuales.",
+        "<b>Etapa 3 — Transformada de Hough Estándar por Mitades:</b> Sobre la máscara binaria obtenida se "
+        "evalúa <i>cv2.HoughLines</i> (<i>rho</i> = 1 px, <i>theta</i> = &pi;/180 rad, <i>threshold</i> = 0.10&middot;(<i>alto - y_sup</i>) = 21 votos) "
+        "de forma independiente en la mitad izquierda y en la mitad derecha. Como OpenCV devuelve las rectas "
+        "ordenadas de mayor a menor cantidad de votos, se toma la primera recta cuyo ángulo pertenezca al rango "
+        "esperado ([15&deg;, 80&deg;] para la izquierda y [100&deg;, 165&deg;] para la derecha).",
+        "<b>Etapa 4 — Continuidad Temporal y Renderizado en Color Azul:</b> Si en un frame puntual no se detecta "
+        "alguna de las rectas, se conserva la última recta válida del frame anterior. Finalmente se despejan los "
+        "extremos horizontales desde la ecuación polar (&rho; = x&middot;cos&theta; + y&middot;sen&theta;) entre la base "
+        "del frame y <i>y_sup</i>, y se trazan ambas líneas en azul BGR (255, 0, 0) con grosor de 8 px.",
     ]
     for txt in etapas_texto:
         story.append(Paragraph(txt, s_body))
 
     story.append(Paragraph("3. Resultados Cuantitativos", s_h1))
     tabla_datos = [
-        ["Video", "Frames", "HoughP prom.", "Detección directa (Izq / Der)", "Carril estabilizado"],
-        ["ruta_1.mp4", "221", "15.14 segs/frame", "221/221 (100%) / 221/221 (100%)", "221/221 (100.0%)"],
-        ["ruta_2.mp4", "681", "16.17 segs/frame", "681/681 (100%) / 681/681 (100%)", "681/681 (100.0%)"],
+        ["Video", "Frames", "Umbral Otsu", "Detección directa (Izq / Der)", "Rango angular (Izq / Der)"],
+        ["ruta_1.mp4", "221", "[157, 161]", "221/221 (100.0%) / 221/221 (100.0%)", "[51.0°, 57.0°] / [119.0°, 125.0°]"],
+        ["ruta_2.mp4", "681", "[140, 154]", "681/681 (100.0%) / 681/681 (100.0%)", "[51.0°, 58.0°] / [119.0°, 125.0°]"],
     ]
-    tbl = Table(tabla_datos, colWidths=[80, 50, 95, 145, 105])
+    tbl = Table(tabla_datos, colWidths=[70, 45, 75, 155, 130])
     tbl.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), navy),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                ("FONTSIZE", (0, 0), (-1, -1), 8.2),
                 ("ALIGN", (0, 0), (-1, -1), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCCCCC")),
@@ -204,17 +200,39 @@ def main():
         )
     )
     story.append(tbl)
-    story.append(Spacer(1, 10))
+    story.append(Spacer(1, 8))
+
+    story.append(Paragraph("4. Problemas Encontrados y Soluciones Aplicadas", s_h1))
+    problemas = [
+        "<b>1) Sesgo del umbral de Otsu por el cielo y el entorno:</b> Al calcular Otsu sobre la imagen completa "
+        "en escala de grises, la gran proporción de píxeles brillantes del cielo desplaza el umbral hacia valores "
+        "altos e impide detectar las marcas viales (en particular la línea amarilla de <i>ruta_2.mp4</i>, cuya "
+        "luminancia es menor que la blanca). <i>Solución:</i> restringir el cálculo de Otsu únicamente a los píxeles "
+        "dentro de la ROI, obteniendo un histograma bimodal limpio entre asfalto (~90–100) y pintura (~195–245).",
+        "<b>2) Rectas espurias por juntas del asfalto y carriles vecinos:</b> Aplicar Hough sobre toda la ROI "
+        "simultáneamente puede priorizar líneas horizontales (juntas o sombras transversales) o marcas de otros carriles. "
+        "<i>Solución:</i> separar la búsqueda por mitades (izquierda/derecha) y acotar el rango angular aceptado "
+        "([15&deg;, 80&deg;] y [100&deg;, 165&deg;]), eliminando falsos positivos horizontales y verticales.",
+        "<b>3) Posible pérdida momentánea en líneas discontinuas:</b> En tramos con pintura discontinua corta, "
+        "un frame aislado podría quedar por debajo del umbral de votos de Hough. <i>Solución:</i> incorporar "
+        "memoria del último par (<i>rho</i>, <i>theta</i>) válido por lado para sostener la continuidad visual "
+        "(aunque con el umbral elegido se alcanzó 100.0% de detección directa en los 902 frames analizados).",
+        "<b>4) Limitaciones del modelo lineal y ROI fija:</b> El enfoque asume cámara fija y tramos rectos o de "
+        "curvatura suave. Ante curvas pronunciadas, sombras intensas o cambios bruscos de iluminación, una ROI "
+        "estática y rectas globales requerirían segmentación cromática adicional (ej. espacio HLS) o ajuste polinómico.",
+    ]
+    for p in problemas:
+        story.append(Paragraph(p, s_body))
 
     story.append(PageBreak())
-    story.append(Paragraph("4. Evidencia Visual por Etapas", s_h1))
+    story.append(Paragraph("5. Evidencia Visual por Etapas", s_h1))
 
     fig1 = os.path.join(dir_res, "ruta_1_etapas.png")
     if os.path.exists(fig1):
         story.append(load_proportional_image(fig1, target_width=485))
         story.append(
             Paragraph(
-                "Figura 1: Etapas del pipeline sobre ruta_1.mp4 (línea izquierda discontinua blanca, derecha continua blanca).",
+                "Figura 1: Etapas del pipeline sobre ruta_1.mp4 (Frame 0, umbral Otsu = 160).",
                 s_cap,
             )
         )
@@ -224,20 +242,19 @@ def main():
         story.append(load_proportional_image(fig2, target_width=485))
         story.append(
             Paragraph(
-                "Figura 2: Etapas del pipeline sobre ruta_2.mp4 (línea izquierda continua amarilla, derecha discontinua blanca).",
+                "Figura 2: Etapas del pipeline sobre ruta_2.mp4 (Frame 0, umbral Otsu = 148).",
                 s_cap,
             )
         )
 
-    story.append(Paragraph("5. Conclusiones", s_h1))
+    story.append(Paragraph("6. Conclusiones", s_h1))
     story.append(
         Paragraph(
-            "La combinación de realce cromático en espacio HLS con detección de bordes de Canny, "
-            "enmascaramiento mediante ROI poligonal y Transformada de Hough Probabilística permitió "
-            "detectar el carril en el 100% de los frames de ambos videos (902 frames totales). El "
-            "rechazo de segmentos espurios por pendiente y desviación respecto a la mediana, junto con "
-            "la regresión lineal ponderada y el suavizado temporal EMA, aseguró un trazado continuo, "
-            "estable y sin oscilaciones sobre líneas discontinuas y marcas amarillas.",
+            "Una arquitectura simple y bien acotada —ROI trapezoidal con <i>cv2.fillPoly</i>, umbralización "
+            "automática de Otsu restringida a la ROI y Transformada de Hough estándar por mitades con filtro "
+            "angular— resultó suficiente para detectar de forma directa ambas líneas del carril en el 100.0% "
+            "de los 902 frames totales de <i>ruta_1.mp4</i> y <i>ruta_2.mp4</i>, manteniendo estabilidad angular "
+            "y un costo computacional mínimo.",
             s_body,
         )
     )
