@@ -198,7 +198,7 @@ def main():
     for txt in etapas_texto:
         story.append(Paragraph(txt, s_body))
 
-    story.append(Paragraph("4. Resultados Cuantitativos", s_h1))
+    story.append(Paragraph("4. Resultados Obtenidos", s_h1))
     tabla_datos = [
         ["Video", "Frames", "Umbral Otsu", "Detección directa (Izq / Der)", "Rango angular (Izq / Der)"],
         ["ruta_1.mp4", "221", "[157, 161]", "221/221 (100.0%) / 221/221 (100.0%)", "[51.0°, 57.0°] / [119.0°, 125.0°]"],
@@ -225,7 +225,6 @@ def main():
     story.append(Spacer(1, 8))
 
     story.append(PageBreak())
-    story.append(Paragraph("5. Evidencia Visual por Etapas", s_h1))
 
     fig1 = os.path.join(dir_res, "ruta_1_etapas.png")
     if os.path.exists(fig1):
@@ -247,7 +246,7 @@ def main():
             )
         )
 
-    story.append(Paragraph("6. Conclusiones", s_h1))
+    story.append(Paragraph("5. Conclusiones", s_h1))
     story.append(
         Paragraph(
             "Una arquitectura simple y bien acotada —ROI trapezoidal con <i>cv2.fillPoly</i>, umbralización "
