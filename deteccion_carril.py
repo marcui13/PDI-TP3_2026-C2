@@ -105,6 +105,22 @@ def trazar_linea_polar(
     cv2.line(imagen, (x_inf, y_inf), (x_sup, y_sup), color, grosor)
 
 
+def calcular_acumulador_hough(binaria_roi: np.ndarray):
+    """Calcula el espacio acumulador A(rho, theta) para los píxeles blancos de la ROI."""
+    alto, ancho = binaria_roi.shape
+    diag = int(np.ceil(np.hypot(alto, ancho)))
+    thetas = np.deg2rad(np.arange(0, 180))
+    cos_t = np.cos(thetas)
+    sin_t = np.sin(thetas)
+    ys, xs = np.nonzero(binaria_roi)
+
+    rhos = np.round(xs[:, None] * cos_t[None, :] + ys[:, None] * sin_t[None, :]).astype(np.int32) + diag
+    acumulador = np.zeros((2 * diag + 1, len(thetas)), dtype=np.int32)
+    for i in range(len(thetas)):
+        np.add.at(acumulador[:, i], rhos[:, i], 1)
+    return acumulador, diag
+
+
 def guardar_figura_etapas(
     ruta_png: Path,
     nombre_video: str,
@@ -119,7 +135,7 @@ def guardar_figura_etapas(
     resultado_bgr: np.ndarray,
     y_sup: int,
 ):
-    """Genera una figura resumen de 6 paneles con las etapas del primer frame."""
+    """Genera una figura resumen de 7 paneles con las etapas del primer frame."""
     alto = frame_bgr.shape[0]
     frame_roi = frame_bgr.copy()
     cv2.polylines(frame_roi, [vertices], isClosed=True, color=VERDE_BGR, thickness=3)
@@ -130,34 +146,58 @@ def guardar_figura_etapas(
     if der is not None:
         trazar_linea_polar(img_hough, der[0], der[1], alto - 1, y_sup, AMARILLO_RGB, 4)
 
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
+    acumulador, diag = calcular_acumulador_hough(binaria_roi)
+
+    fig = plt.figure(figsize=(17, 8.2))
     fig.suptitle(f"Etapas del procesamiento — {nombre_video} (Frame 0)", fontsize=14, fontweight="bold")
+    gs = fig.add_gridspec(2, 12)
 
-    axes[0, 0].imshow(cv2.cvtColor(frame_roi, cv2.COLOR_BGR2RGB))
-    axes[0, 0].set_title("1. Frame original + ROI trapezoidal")
-    axes[0, 0].axis("off")
+    ax1 = fig.add_subplot(gs[0, 0:3])
+    ax1.imshow(cv2.cvtColor(frame_roi, cv2.COLOR_BGR2RGB))
+    ax1.set_title("1. Frame original + ROI trapezoidal")
+    ax1.axis("off")
 
-    axes[0, 1].imshow(cv2.bitwise_and(gris, gris, mask=mascara_roi), cmap="gray")
-    axes[0, 1].set_title("2. Escala de grises en ROI")
-    axes[0, 1].axis("off")
+    ax2 = fig.add_subplot(gs[0, 3:6])
+    ax2.imshow(cv2.bitwise_and(gris, gris, mask=mascara_roi), cmap="gray")
+    ax2.set_title("2. Escala de grises en ROI")
+    ax2.axis("off")
 
-    axes[0, 2].hist(gris[mascara_roi > 0].ravel(), bins=256, range=(0, 256), color="#3B6998")
-    axes[0, 2].axvline(umbral_otsu, color="red", linestyle="--", linewidth=2, label=f"Otsu = {umbral_otsu:.0f}")
-    axes[0, 2].set_title(f"3. Histograma ROI (Otsu = {umbral_otsu:.0f})")
-    axes[0, 2].set_xlim(0, 255)
-    axes[0, 2].legend(loc="upper right")
+    ax3 = fig.add_subplot(gs[0, 6:9])
+    ax3.hist(gris[mascara_roi > 0].ravel(), bins=256, range=(0, 256), color="#3B6998")
+    ax3.axvline(umbral_otsu, color="red", linestyle="--", linewidth=2, label=f"Otsu = {umbral_otsu:.0f}")
+    ax3.set_title(f"3. Histograma ROI (Otsu = {umbral_otsu:.0f})")
+    ax3.set_xlim(0, 255)
+    ax3.legend(loc="upper right")
 
-    axes[1, 0].imshow(binaria_roi, cmap="gray")
-    axes[1, 0].set_title("4. Umbralización binaria (Otsu)")
-    axes[1, 0].axis("off")
+    ax4 = fig.add_subplot(gs[0, 9:12])
+    ax4.imshow(binaria_roi, cmap="gray")
+    ax4.set_title("4. Umbralización binaria (Otsu)")
+    ax4.axis("off")
 
-    axes[1, 1].imshow(img_hough)
-    axes[1, 1].set_title("5. Rectas de Hough por mitades")
-    axes[1, 1].axis("off")
+    ax5 = fig.add_subplot(gs[1, 0:4])
+    ax5.imshow(
+        np.sqrt(acumulador),
+        cmap="gray",
+        aspect="auto",
+        extent=[0, 180, diag, -diag],
+    )
+    if izq is not None:
+        ax5.scatter([np.rad2deg(izq[1])], [izq[0]], s=140, facecolors="none", edgecolors="red", linewidths=2)
+    if der is not None:
+        ax5.scatter([np.rad2deg(der[1])], [der[0]], s=140, facecolors="none", edgecolors="red", linewidths=2)
+    ax5.set_title(r"5. Transformada de Hough $A(\rho, \theta)$")
+    ax5.set_xlabel(r"$\theta$ (grados)")
+    ax5.set_ylabel(r"$\rho$ (px)")
 
-    axes[1, 2].imshow(cv2.cvtColor(resultado_bgr, cv2.COLOR_BGR2RGB))
-    axes[1, 2].set_title("6. Carril resaltado en azul")
-    axes[1, 2].axis("off")
+    ax6 = fig.add_subplot(gs[1, 4:8])
+    ax6.imshow(img_hough)
+    ax6.set_title("6. Rectas de Hough por mitades")
+    ax6.axis("off")
+
+    ax7 = fig.add_subplot(gs[1, 8:12])
+    ax7.imshow(cv2.cvtColor(resultado_bgr, cv2.COLOR_BGR2RGB))
+    ax7.set_title("7. Carril resaltado en azul")
+    ax7.axis("off")
 
     plt.tight_layout()
     fig.savefig(ruta_png, dpi=150, bbox_inches="tight")
@@ -178,6 +218,7 @@ def procesar_video(ruta_video: Path, dir_resultados: Path, mostrar: bool = False
     ruta_salida = dir_resultados / f"{nombre_base}_carril.mp4"
     ruta_figura = dir_resultados / f"{nombre_base}_etapas.png"
 
+    # Crea el archivo de video que vamos a escribir
     writer = cv2.VideoWriter(
         str(ruta_salida), cv2.VideoWriter_fourcc(*"mp4v"), fps, (ancho, alto)
     )
@@ -236,6 +277,7 @@ def procesar_video(ruta_video: Path, dir_resultados: Path, mostrar: bool = False
                 y_sup,
             )
 
+        # Guardar el frame procesado en el video de salida
         writer.write(resultado)
         if mostrar:
             vista = cv2.resize(resultado, (ancho // 2, alto // 2))
@@ -245,6 +287,7 @@ def procesar_video(ruta_video: Path, dir_resultados: Path, mostrar: bool = False
 
         n_frame += 1
 
+    # Liberar recursos
     cap.release()
     writer.release()
     if mostrar:
